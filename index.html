@@ -454,19 +454,15 @@
         }
 
         const totalAllUsed = totalPaidUsed + totalUnpaidDays;
-        let remainingDays = isDismissed ? 0 : (accruedVacation - totalAllUsed);
-        
-        if (!isDismissed) {
-            if (Math.abs(remainingDays - Math.round(remainingDays)) < 0.05) {
-                remainingDays = Math.round(remainingDays);
-                accruedVacation = remainingDays + totalAllUsed;
-            } else {
-                remainingDays = parseFloat(remainingDays.toFixed(2));
-                accruedVacation = parseFloat(accruedVacation.toFixed(2));
-            }
+        let rawRemaining = accruedVacation - totalAllUsed;
+        let remainingDays;
+
+        if (Math.abs(rawRemaining - Math.round(rawRemaining)) < 0.05) {
+            remainingDays = Math.round(rawRemaining);
+            accruedVacation = parseFloat((remainingDays + totalAllUsed).toFixed(2));
         } else {
+            remainingDays = parseFloat(rawRemaining.toFixed(2));
             accruedVacation = parseFloat(accruedVacation.toFixed(2));
-            remainingDays = 0; // Ազատվածների մնացորդը զրոյացվում է
         }
 
         const totalDaysCalendar = Math.floor((calc - start) / (1000 * 60 * 60 * 24)) + 1;
@@ -495,19 +491,15 @@
             }
 
             let usedInThisYear = 0;
-            if (!isDismissed) {
-                if (remUsed >= daysInThisYear) {
-                    usedInThisYear = daysInThisYear;
-                    remUsed -= daysInThisYear;
-                } else {
-                    usedInThisYear = remUsed;
-                    remUsed = 0;
-                }
+            if (remUsed >= daysInThisYear) {
+                usedInThisYear = daysInThisYear;
+                remUsed -= daysInThisYear;
             } else {
-                usedInThisYear = daysInThisYear; // Ազատվածի դեպքում տարիները մարված/փոխհատուցված են
+                usedInThisYear = remUsed;
+                remUsed = 0;
             }
 
-            let yearRemaining = isDismissed ? 0 : (daysInThisYear - usedInThisYear);
+            let yearRemaining = daysInThisYear - usedInThisYear;
             if (yearRemaining < 0) yearRemaining = 0;
             yearRemaining = parseFloat(yearRemaining.toFixed(2));
 
@@ -529,12 +521,10 @@
             tempStart = nextYearStart;
         }
 
-        if (!isDismissed) {
-            let sumPeriods = yearPeriods.reduce((acc, curr) => acc + curr.remaining, 0);
-            let diffSum = parseFloat((remainingDays - sumPeriods).toFixed(2));
-            if (Math.abs(diffSum) > 0 && yearPeriods.length > 0) {
-                yearPeriods[yearPeriods.length - 1].remaining = parseFloat((yearPeriods[yearPeriods.length - 1].remaining + diffSum).toFixed(2));
-            }
+        let sumPeriods = yearPeriods.reduce((acc, curr) => acc + curr.remaining, 0);
+        let diffSum = parseFloat((remainingDays - sumPeriods).toFixed(2));
+        if (Math.abs(diffSum) > 0 && yearPeriods.length > 0) {
+            yearPeriods[yearPeriods.length - 1].remaining = parseFloat((yearPeriods[yearPeriods.length - 1].remaining + diffSum).toFixed(2));
         }
 
         let fifoYearIndex = 0;
@@ -591,9 +581,8 @@
         const currentDivisor = (lastRate - extraDays) === 20 ? 21 : 25;
         const dailySalary = salary > 0 ? (salary / currentDivisor) : 0;
         
-        // Ազատվածի դեպքում պահուստը հաշվարկվում է մինչև ազատումը կուտակված ամբողջ չօգտագործված օրերի դիմաց (վերջնահաշվարկ)
-        let uncompensatedRemaining = isDismissed ? (accruedVacation - totalAllUsed) : remainingDays;
-        if (uncompensatedRemaining < 0) uncompensatedRemaining = 0;
+        // Չօգտագործված մնացորդի դիմաց հաշվարկվող գումարը (պահուստ կամ վերջնահաշվարկ)
+        let uncompensatedRemaining = remainingDays > 0 ? remainingDays : 0;
         const reserveAmount = parseFloat((uncompensatedRemaining * dailySalary).toFixed(2));
 
         const maxAllowedAccumulated = lastRate * 2.5;
@@ -611,7 +600,7 @@
             unpaidTotal: totalUnpaidDays,
             history: processedHistory,
             rawHistory: rawVacationHistory,
-            remaining: isDismissed ? 0 : remainingDays,
+            remaining: remainingDays,
             salary,
             scheduleType,
             extraDays,
@@ -739,7 +728,7 @@
             if (addedList.length === 1) {
                 let emp = addedList[0];
                 let reserveText = emp.reserveAmount > 0 ? ` (Վերջնահաշվարկ/Փոխհատուցում՝ <b>${formatMoney(emp.reserveAmount)} AMD</b>)` : '';
-                let statusText = emp.isDismissed ? ` (Աշխատանքից ազատված)` : '';
+                let statusText = emp.isDismissed ? ` (Աշխատանքից ազատված, մնացորդ՝ <b>${emp.remaining} օր</b>)` : ` (Մնացորդ՝ <b>${emp.remaining} օր</b>)`;
                 alertBox.innerHTML = `✅ <b>${emp.name}</b>-ի հաշվարկը հաջողությամբ կատարվեց${statusText}${reserveText}։`;
             } else {
                 alertBox.innerHTML = `✅ Ներմուծված բոլոր <b>${addedList.length}</b> աշխատակիցների հաշվարկները հաջողությամբ թարմացվեցին։`;
