@@ -367,7 +367,6 @@
         const start = new Date(startDateVal);
         let calc = new Date(calcDateVal);
 
-        // Ստուգենք՝ արդյոք կա ազատման գրանցում պատմության մեջ
         let dismissalDate = null;
         rawVacationHistory.forEach(h => {
             if ((h.type === 'dismissed' || h.type === 'ազատում') && h.date) {
@@ -380,7 +379,6 @@
             }
         });
 
-        // Եթե աշխատակիցն ազատվել է, հաշվարկման վերջնական ամսաթիվը դառնում է ազատման օրը
         let isDismissed = false;
         if (dismissalDate && dismissalDate <= calc) {
             calc = dismissalDate;
@@ -411,7 +409,6 @@
 
         scheduleChanges.sort((a, b) => a.date - b.date);
 
-        // ԻՐՏԵԿԻ ՃՇԳՐԻՏ ՀԱՇՎԱՐԿ
         let accruedVacation = 0;
         let currMonth = new Date(start.getFullYear(), start.getMonth(), 1);
         let endMonth = new Date(calc.getFullYear(), calc.getMonth(), 1);
@@ -467,7 +464,6 @@
 
         const totalDaysCalendar = Math.floor((calc - start) / (1000 * 60 * 60 * 24)) + 1;
 
-        // FIFO ԱՇԽԱՏԱՆՔԱՅԻՆ ՏԱՐԻՆԵՐԻ ԲԱՇԽՈՒՄ
         let yearPeriods = [];
         let tempStart = new Date(start);
         let remUsed = totalAllUsed;
@@ -581,7 +577,6 @@
         const currentDivisor = (lastRate - extraDays) === 20 ? 21 : 25;
         const dailySalary = salary > 0 ? (salary / currentDivisor) : 0;
         
-        // Չօգտագործված մնացորդի դիմաց հաշվարկվող գումարը (պահուստ կամ վերջնահաշվարկ)
         let uncompensatedRemaining = remainingDays > 0 ? remainingDays : 0;
         const reserveAmount = parseFloat((uncompensatedRemaining * dailySalary).toFixed(2));
 
@@ -1026,20 +1021,21 @@
         const sheet2Data = [
             [
                 "Տաբելային համար", 
+                "Ազգանուն, անուն",
                 "Տեսակ (Վճարովի / իր հաշվին / երեխայի խնամք / ռեժիմի փոփոխություն / աշխատանքից ազատում)", 
                 "Սկզբնաժամկետ / Ամսաթիվ", 
                 "Վերջնաժամկետ (խնամքի համար)", 
                 "Օրերի քանակ / Նոր ռեժիմ"
             ],
-            ["0001", "Վճարովի", "10.05.2024", "", 14],
-            ["0001", "Աշխատանքից ազատում", "15.08.2026", "", ""]
+            ["0001", "Պողոսյան Պողոս", "Վճարովի", "10.05.2024", "", 14],
+            ["0001", "Պողոսյան Պողոս", "Աշխատանքից ազատում", "15.08.2026", "", ""]
         ];
 
         const ws1 = XLSX.utils.aoa_to_sheet(sheet1Data);
         ws1['!cols'] = [{ wch: 18 }, { wch: 25 }, { wch: 20 }, { wch: 25 }, { wch: 24 }, { wch: 24 }, { wch: 20 }];
 
         const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data);
-        ws2['!cols'] = [{ wch: 18 }, { wch: 45 }, { wch: 22 }, { wch: 26 }, { wch: 24 }];
+        ws2['!cols'] = [{ wch: 18 }, { wch: 25 }, { wch: 45 }, { wch: 22 }, { wch: 26 }, { wch: 24 }];
 
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, ws1, "Աշխատակիցներ");
@@ -1068,15 +1064,25 @@
                 const sheet2 = workbook.Sheets[workbook.SheetNames[1]];
                 const historyRows = XLSX.utils.sheet_to_json(sheet2, { header: 1 });
 
+                const headerRow2 = historyRows[0] || [];
+                const hasNameColumn = headerRow2[1] && String(headerRow2[1]).toLowerCase().includes('անուն');
+
                 for (let j = 1; j < historyRows.length; j++) {
                     const hRow = historyRows[j];
                     if (!hRow || hRow.length < 3) continue;
 
                     const hCode = String(hRow[0]).trim();
-                    const rawType = String(hRow[1]).trim().toLowerCase();
-                    const dateVal = parseArmenianDate(hRow[2]);
-                    const endDateVal = hRow[3] ? parseArmenianDate(hRow[3]) : "";
-                    const daysVal = parseFloat(hRow[4]) || 0;
+                    const typeIdx = hasNameColumn ? 2 : 1;
+                    const dateIdx = hasNameColumn ? 3 : 2;
+                    const endDateIdx = hasNameColumn ? 4 : 3;
+                    const daysIdx = hasNameColumn ? 5 : 4;
+
+                    if (hRow[typeIdx] === undefined || hRow[typeIdx] === null) continue;
+
+                    const rawType = String(hRow[typeIdx]).trim().toLowerCase();
+                    const dateVal = parseArmenianDate(hRow[dateIdx]);
+                    const endDateVal = hRow[endDateIdx] ? parseArmenianDate(hRow[endDateIdx]) : "";
+                    const daysVal = parseFloat(hRow[daysIdx]) || 0;
 
                     let typeVal = 'paid';
                     if (rawType.includes('unpaid') || rawType.includes('իր հաշվին')) typeVal = 'unpaid';
